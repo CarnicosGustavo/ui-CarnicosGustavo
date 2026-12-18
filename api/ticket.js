@@ -1,7 +1,7 @@
 // Ticket de un pedido (Vercel) — réplica de tickets.generateTicket de M1.
 // GET /api/ticket?orderId=N
 // Montos: orders.total_amount / order_items.subtotal / unit_price en CENTAVOS → pesos.
-//         order_items.quantity_kg en GRAMOS → kg.
+//         order_items.quantity_kg ya está en kg (convención M1).
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
 		const items = (its || []).map((it) => ({
 			productName: it.product_name || "—",
 			quantityPieces: num(it.quantity_pieces),
-			quantityKg: num(it.quantity_kg) / 1000,
+			quantityKg: num(it.quantity_kg),
 			unitPrice: c2p(it.unit_price),
 			subtotal: c2p(it.subtotal),
 		}));

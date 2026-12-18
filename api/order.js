@@ -1,7 +1,7 @@
 // Detalle de un pedido (Vercel) para editar líneas. GET /api/order?id=N
 // Devuelve los items en la MISMA forma que usa el modal de pedido del cliente:
 //   { id, cliente, customerId, lista, items:[{ n, precio, pz, kg, disp, cat, productId }] }
-// unit_price (centavos)→pesos; quantity_kg (gramos)→kg.
+// unit_price (centavos)→pesos; quantity_kg ya está en kg (convención M1).
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
 		const { data: its } = await db.from("order_items")
 			.select("product_id, product_name, quantity_pieces, quantity_kg, unit_price, products(category, is_sellable_by_weight)").eq("order_id", id);
 		const items = (its || []).map((it) => {
-			const kg = num(it.quantity_kg) / 1000;
+			const kg = num(it.quantity_kg);
 			const byWeight = !!it.products?.is_sellable_by_weight && !(num(it.quantity_pieces) > 0);
 			return {
 				productId: it.product_id || null, n: it.product_name || "—",

@@ -37,8 +37,13 @@ Supabase). Para que persistan hay que darles un **camino de escritura**. Dos opc
 > cumplir esos endpoints de escritura, sin importar la opción.
 
 **Notas críticas (válidas para todo):**
-1. **kg en gramos** en `orders.create` (`quantityKg`) y `orders.updateOrderItemWeight`
-   (`actualWeightKg`, int) → multiplicar kg ×1000 al enviar. En pesaje por lote /
+1. **kg en gramos en el INPUT de tRPC, en kilos en la COLUMNA.** El input de
+   `orders.create` (`quantityKg`) y de `orders.updateOrderItemWeight`
+   (`actualWeightKg`, int) va en gramos → multiplicar kg ×1000 al enviar. Pero la
+   columna `order_items.quantity_kg` guarda **kilos** (numeric 8,3): es lo que
+   M1 escribe (`grams/1000`) y lo que leen el checkout, el ticket y la estación de
+   pesaje. Los endpoints serverless de `api/` escriben la columna directamente
+   (no pasan por tRPC), así que ahí se guarda **en kilos**. En pesaje por lote /
    ajustes / frío / compra-proveedor, kg va como decimal normal.
 2. **Dinero:** pedidos/transacciones internos en **centavos** (÷100 al mostrar);
    `priceAndCharge`/`replaceItems` reciben precios en **pesos**; `transactions.create`

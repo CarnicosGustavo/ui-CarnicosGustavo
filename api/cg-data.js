@@ -301,7 +301,7 @@ export default async function handler(req, res) {
 			out.data.bascula = {
 				pedido: { id: o.id, cliente: o.customers?.name || `#${o.id}`, total: c2p(o.total_amount) },
 				item: { nombre: first?.product_name || "—", cat: first?.products?.category || "—", idx: 1, total: list.length || 1 },
-				items: list.map((it) => ({ orderItemId: it.id, nombre: it.product_name, cat: it.products?.category || "—", solicitadoKg: num(it.quantity_kg) / 1000 })),
+				items: list.map((it) => ({ orderItemId: it.id, nombre: it.product_name, cat: it.products?.category || "—", solicitadoKg: num(it.quantity_kg) })),
 			};
 		}
 	} catch (e) { console.error("data.bascula", e?.message); }
@@ -319,7 +319,7 @@ export default async function handler(req, res) {
 					id: first.id, cliente: first.customers?.name || `#${first.id}`,
 					lineas: (its || []).map((it) => ({
 						orderItemId: it.id, productId: it.product_id, producto: it.product_name,
-						kg: num(it.quantity_kg) / 1000, precio: c2p(it.unit_price),
+						kg: num(it.quantity_kg), precio: c2p(it.unit_price),
 					})),
 				},
 			};
