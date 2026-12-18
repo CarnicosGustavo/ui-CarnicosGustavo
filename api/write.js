@@ -7,6 +7,8 @@
 //   transactions.amount  → CENTAVOS (int)
 //   credit_charges/payments.amount → PESOS
 //   precios de producto/cliente → PESOS
+//   order_items.quantity_kg → KILOGRAMOS (columna; OJO: el INPUT de tRPC sí es
+//     en gramos — aquí se escribe la columna directo a la base)
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CG_USER_UID (dueño de los inserts).
 
@@ -153,7 +155,7 @@ async function autoDisassemble(db) {
 // === Fase 3: rendimiento / calibración (réplica de yields.calibrateFromDay de M1) ===
 // Recalcula product_transformations.yield_weight_ratio con pesos REALES del día.
 // En ui-CG las piezas pesadas quedan en order_items.status="COMPLETADO" y
-// quantity_kg está en GRAMOS (kg×1000). Raíz: ratio = kgPieza/kgCanalTotal;
+// quantity_kg está en KILOGRAMOS (convención de M1). Raíz: ratio = kgPieza/kgCanalTotal;
 // sub-pieza: ratio = kgPieza/kgPadre. Solo toca piezas con peso ese día.
 async function calibrateYields(db, date) {
 	const { data: buys } = await db.from("channel_purchases").select("total_kg, verified_kg, purchase_date").eq("purchase_date", date);
@@ -165,7 +167,7 @@ async function calibrateYields(db, date) {
 	if (dayOids.length) {
 		const { data: ois } = await db.from("order_items").select("product_id, quantity_kg, status").in("order_id", dayOids);
 		for (const it of ois || []) if (it.product_id != null && it.status === "COMPLETADO")
-			realW.set(it.product_id, (realW.get(it.product_id) || 0) + Number(it.quantity_kg || 0) / 1000);
+			realW.set(it.product_id, (realW.get(it.product_id) || 0) + Number(it.quantity_kg || 0));
 	}
 	if (realW.size === 0) return { error: "no hay piezas pesadas (COMPLETADO) ese día" };
 	const { data: txns } = await db.from("product_transformations").select("id, parent_product_id, child_product_id").eq("is_active", true);
@@ -187,8 +189,8 @@ async function calibrateYields(db, date) {
 // === Fase 0: integridad de inventario (réplica de la lógica de M1) ===
 
 // Descuenta inventario por una venta. Por cada order_item con product_id baja
-// stock_pieces y stock_kg y registra una transacción VENTA. OJO: en ui-CG
-// order_items.quantity_kg está en GRAMOS (kg×1000); stock_kg está en kg.
+// stock_pieces y stock_kg y registra una transacción VENTA. OJO: tanto
+// order_items.quantity_kg como products.stock_kg están en KILOGRAMOS.
 async function deductInventoryForOrder(db, orderId) {
 	const { data: items } = await db
 		.from("order_items")
@@ -202,7 +204,7 @@ async function deductInventoryForOrder(db, orderId) {
 			.eq("id", it.product_id)
 			.single();
 		if (!prod) continue;
-		const kg = it.quantity_kg ? Number(it.quantity_kg) / 1000 : 0; // gramos→kg
+		const kg = it.quantity_kg ? Number(it.quantity_kg) : 0; // ya está en kg
 		const pieces = it.quantity_pieces ? Number(it.quantity_pieces) : 0;
 		const nextPieces = pieces ? Number(prod.stock_pieces || 0) - pieces : Number(prod.stock_pieces || 0);
 		const nextWeighed = Math.max(0, Math.min(Number(prod.weighed_pieces || 0), nextPieces));
@@ -543,7 +545,7 @@ export default async function handler(req, res) {
 						product_id: it.productId || null,
 						product_name: it.productName || "Producto",
 						quantity_pieces: pieces || null,
-						quantity_kg: kg > 0 ? Math.round(kg * 1000) : null, // gramos
+						quantity_kg: kg > 0 ? Number(kg).toFixed(3) : null, // kg (convención M1)
 						unit_price: unit,
 						subtotal: sub,
 						status: itemWeigh ? "PENDIENTE_PESAJE" : "COMPLETADO",
@@ -606,7 +608,7 @@ export default async function handler(req, res) {
 						product_id: it.productId || null,
 						product_name: it.productName || "Producto",
 						quantity_pieces: pieces || null,
-						quantity_kg: kg > 0 ? Math.round(kg * 1000) : null, // gramos
+						quantity_kg: kg > 0 ? Number(kg).toFixed(3) : null, // kg (convención M1)
 						unit_price: unit,
 						subtotal: sub,
 						status: itemWeigh ? "PENDIENTE_PESAJE" : "COMPLETADO",
@@ -848,10 +850,10 @@ export default async function handler(req, res) {
 				const { data: it, error: e1 } = await db.from("order_items")
 					.select("order_id, unit_price").eq("id", p.orderItemId).single();
 				if (e1) throw e1;
-				const grams = Math.round(Number(p.kg) * 1000);
-				const subtotal = Math.round(Number(it.unit_price || 0) * Number(p.kg)); // centavos
+				const kg = Number(p.kg);
+				const subtotal = Math.round(Number(it.unit_price || 0) * kg); // centavos
 				const { error: e2 } = await db.from("order_items")
-					.update({ quantity_kg: grams, subtotal, status: "COMPLETADO" }).eq("id", p.orderItemId);
+					.update({ quantity_kg: kg.toFixed(3), subtotal, status: "COMPLETADO" }).eq("id", p.orderItemId);
 				if (e2) throw e2;
 				// recalcular total + estado del pedido
 				const { data: items } = await db.from("order_items").select("subtotal, status").eq("order_id", it.order_id);
@@ -878,7 +880,7 @@ export default async function handler(req, res) {
 				for (const it of p.items) {
 					const { data: oi } = await db.from("order_items")
 						.select("quantity_kg, quantity_pieces").eq("id", it.orderItemId).single();
-					const kg = oi?.quantity_kg ? Number(oi.quantity_kg) / 1000 : 0;
+					const kg = oi?.quantity_kg ? Number(oi.quantity_kg) : 0;
 					const unit = Math.round(Number(it.pricePerKg || 0) * 100); // centavos por kg/pza
 					const sub = kg > 0 ? Math.round(unit * kg) : unit * (oi?.quantity_pieces || 0);
 					total += sub;
