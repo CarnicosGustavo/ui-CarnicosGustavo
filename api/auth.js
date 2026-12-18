@@ -9,6 +9,9 @@
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://supabase.abdev.click";
+// El login por correo va contra el Auth del stack (CG_AUTH_URL); los datos de la UI
+// van por CG_REST_URL, que en el VPS es el PostgREST propio de la base `carnicos`.
+const AUTH_URL = process.env.CG_AUTH_URL || SUPABASE_URL;
 const ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
 
 export default async function handler(req, res) {
@@ -18,7 +21,7 @@ export default async function handler(req, res) {
 	let body = req.body;
 	if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
 	const { op, ...p } = body || {};
-	const db = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
+	const db = createClient(AUTH_URL, ANON_KEY, { auth: { persistSession: false } });
 
 	try {
 		switch (op) {

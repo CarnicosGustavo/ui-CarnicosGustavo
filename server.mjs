@@ -10,6 +10,49 @@ const ROOT = resolve(fileURLToPath(new URL("./dist", import.meta.url)));
 const API_DIR = resolve(fileURLToPath(new URL("./api", import.meta.url)));
 const PORT = Number(process.env.PORT || 3000);
 
+// --- Compatibilidad con el contrato /rest/v1 de Supabase ---
+// En el VPS la base `carnicos` NO la sirve el PostgREST del stack (esa sirve otra
+// base), por eso la UI apunta a CG_REST_URL: un PostgREST propio en la red interna.
+// PostgREST v14 no soporta prefijo de ruta, asi que este proxy traduce
+// /rest/v1/<tabla> -> /<tabla> para que supabase-js funcione sin cambios.
+const REST_URL = (process.env.CG_REST_URL || "").replace(/\/+$/, "");
+const PROXY_HEADERS = [
+	"apikey", "authorization", "content-type", "prefer", "accept",
+	"accept-profile", "content-profile", "range", "x-client-info",
+];
+
+async function proxyRest(req, res, url, pathname) {
+	if (!REST_URL) {
+		res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+		res.end(JSON.stringify({ error: "CG_REST_URL no configurado" }));
+		return;
+	}
+	const target = new URL(REST_URL);
+	target.pathname = pathname.slice("/rest/v1".length) || "/";
+	target.search = url.search;
+	const headers = {};
+	for (const h of PROXY_HEADERS) if (req.headers[h]) headers[h] = req.headers[h];
+	let body;
+	if (req.method !== "GET" && req.method !== "HEAD") {
+		const chunks = [];
+		for await (const chunk of req) chunks.push(chunk);
+		body = Buffer.concat(chunks);
+	}
+	try {
+		const upstream = await fetch(target, { method: req.method, headers, body });
+		const out = {};
+		for (const h of ["content-type", "content-range", "content-location", "preference-applied"]) {
+			const value = upstream.headers.get(h);
+			if (value) out[h] = value;
+		}
+		res.writeHead(upstream.status, out);
+		res.end(Buffer.from(await upstream.arrayBuffer()));
+	} catch (e) {
+		res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
+		res.end(JSON.stringify({ error: `proxy PostgREST: ${e?.message || e}` }));
+	}
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -118,6 +161,11 @@ const server = createServer(async (req, res) => {
   if (pathname === "/api/health") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ ok: true, service: "ui-carnicosgustavo" }));
+    return;
+  }
+
+  if (pathname === "/rest/v1" || pathname.startsWith("/rest/v1/")) {
+    await proxyRest(req, res, url, pathname);
     return;
   }
 
