@@ -8,7 +8,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://uajezdrnqujmutjokwfo.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://supabase.abdev.click";
 const ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
 
 export default async function handler(req, res) {

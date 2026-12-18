@@ -15,7 +15,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL =
-	process.env.SUPABASE_URL || "https://uajezdrnqujmutjokwfo.supabase.co";
+	process.env.SUPABASE_URL || "https://supabase.abdev.click";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const USER_UID = process.env.CG_USER_UID || "system";
 

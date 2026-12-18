@@ -6,9 +6,12 @@
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL =
-	process.env.SUPABASE_URL || "https://uajezdrnqujmutjokwfo.supabase.co";
+	process.env.SUPABASE_URL || "https://supabase.abdev.click";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const USER_UID = process.env.CG_USER_UID || null;
+// CG_SCOPE=all: lee sin filtrar por dueño (todo el negocio, tambien el canal web,
+// cuyos clientes y pedidos se guardan con user_uid = "system").
+const SCOPE_ALL = String(process.env.CG_SCOPE || "").toLowerCase() === "all";
 const num = (x) => Number(x || 0);
 
 export default async function handler(req, res) {
@@ -17,7 +20,7 @@ export default async function handler(req, res) {
 	const date = String(req.query?.date || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
 
 	const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-	const scoped = (q) => (USER_UID ? q.eq("user_uid", USER_UID) : q);
+	const scoped = (q) => (SCOPE_ALL ? q : USER_UID ? q.eq("user_uid", USER_UID) : q);
 	try {
 		const { data: rows } = await scoped(db.from("channel_purchases")
 			.select("id, supplier, total_kg, num_medias, verified_kg, verified_canales, cedis_detail, purchase_date"))

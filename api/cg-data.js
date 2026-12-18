@@ -10,16 +10,19 @@
 //   products.price_per_kg / price_list_items.* / customer_prices.* → PESOS
 //
 // Variables de entorno requeridas en Vercel:
-//   SUPABASE_URL                 https://uajezdrnqujmutjokwfo.supabase.co
+//   SUPABASE_URL                 https://supabase.abdev.click  (stack del VPS)
 //   SUPABASE_SERVICE_ROLE_KEY    (secreto)
 //   CG_USER_UID                  (opcional) filtra por dueño; si no, lee todo.
 
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL =
-	process.env.SUPABASE_URL || "https://uajezdrnqujmutjokwfo.supabase.co";
+	process.env.SUPABASE_URL || "https://supabase.abdev.click";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const USER_UID = process.env.CG_USER_UID || null;
+// CG_SCOPE=all: lee sin filtrar por dueño (todo el negocio, tambien el canal web,
+// cuyos clientes y pedidos se guardan con user_uid = "system").
+const SCOPE_ALL = String(process.env.CG_SCOPE || "").toLowerCase() === "all";
 
 const c2p = (c) => Math.round(Number(c || 0)) / 100; // centavos → pesos
 const num = (x) => Number(x || 0);
@@ -52,7 +55,7 @@ export default async function handler(req, res) {
 		return res.status(200).json({ _source: "mock", _note: "SUPABASE_SERVICE_ROLE_KEY no configurada" });
 	}
 	const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-	const scoped = (q) => (USER_UID ? q.eq("user_uid", USER_UID) : q);
+	const scoped = (q) => (SCOPE_ALL ? q : USER_UID ? q.eq("user_uid", USER_UID) : q);
 	const out = { _source: "supabase", data: {}, config: {}, ops: {} };
 
 	// Cargamos productos una vez (los reusan varias secciones)

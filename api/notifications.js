@@ -5,7 +5,7 @@
 // Réplica de la lógica de antonella.notifications de M1.
 import { createClient } from "@supabase/supabase-js";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://uajezdrnqujmutjokwfo.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://supabase.abdev.click";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const mny = (n) => "$" + Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 0 });
 
