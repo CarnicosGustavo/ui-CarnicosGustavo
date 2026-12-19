@@ -183,6 +183,15 @@ function BandejaValidacion({ rows, loading, onOpen, onValidar, ai }) {
             <Icon name="loader-circle" size={34} color={Cv.inkFaint} />
             <div style={{ font:`500 14px/1.4 ${Fv.ui}`, color:Cv.inkSoft, marginTop:12 }}>Cargando saldos del sistema anterior…</div>
           </Card>
+        ) : rows.length===0 ? (
+          <Card pad={48} style={{ textAlign:"center" }}>
+            <Icon name="database" size={40} color={Cv.inkFaint} />
+            <div style={{ font:`400 19px/1.3 ${Fv.display}`, color:Cv.ink, marginTop:14 }}>No hay saldos del sistema anterior cargados</div>
+            <div style={{ font:`500 13px/1.4 ${Fv.ui}`, color:Cv.inkFaint, marginTop:8 }}>
+              El import del MBPOS 2022 está vacío: todos los saldos están en cero.<br/>
+              Cuando se cargue el export, los clientes con adeudo aparecerán aquí para validar.
+            </div>
+          </Card>
         ) : (
           <Card pad={48} style={{ textAlign:"center" }}>
             <Icon name="party-popper" size={40} color={Cv.green} />
